@@ -222,7 +222,12 @@
         <button id="seg-settled" class="segment-btn" onclick="switchHistorySegment('settled')">精算済履歴</button>
       </div>
 
-
+      <div class="form-group">
+        <label for="history-event-filter" class="form-label">イベントで絞り込む</label>
+        <select id="history-event-filter" class="form-input" aria-controls="expense-list-container settlement-list-container">
+          <option value="">すべてのイベント</option>
+        </select>
+      </div>
 
       <!-- Expense List Container -->
       <div id="expense-list-container" class="expense-list">
