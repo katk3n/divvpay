@@ -814,6 +814,10 @@ h1, h2, h3, h4 {
   color: white;
 }
 
+#history-event-filter {
+  color-scheme: dark;
+}
+
 /* Toast Notifications */
 .toast {
   position: fixed;
@@ -1197,7 +1201,12 @@ h1, h2, h3, h4 {
         <button id="seg-settled" class="segment-btn" onclick="switchHistorySegment('settled')">精算済履歴</button>
       </div>
 
-
+      <div class="form-group">
+        <label for="history-event-filter" class="form-label">イベントで絞り込む</label>
+        <select id="history-event-filter" class="form-input" aria-controls="expense-list-container settlement-list-container">
+          <option value="">すべてのイベント</option>
+        </select>
+      </div>
 
       <!-- Expense List Container -->
       <div id="expense-list-container" class="expense-list">
@@ -2023,6 +2032,8 @@ window.addEventListener('DOMContentLoaded', () => {
   
 
   
+  document.getElementById('history-event-filter').addEventListener('change', renderExpenseHistory);
+
   // Modal buttons setup
   document.getElementById('btn-open-settle-modal').addEventListener('click', () => openSettlementConfirmModal('', ''));
   
@@ -2601,19 +2612,54 @@ function renderDashboard() {
 function renderExpenseHistory() {
   const expContainer = document.getElementById('expense-list-container');
   const setContainer = document.getElementById('settlement-list-container');
-  
+  const eventNames = new Map(state.events.map(event => [event.id, event.name]));
+  const eventFilter = document.getElementById('history-event-filter');
+  const selection = eventFilter.value;
+  const isUnknownEvent = id => id !== '' && !eventNames.has(id);
+  const settlementIds = new Set(state.settlements.map(settlement => settlement.id));
+  const hasUnknownEvent = state.expenses.some(expense =>
+    (expense.status === 'unsettled' || settlementIds.has(expense.settlement_id)) &&
+    isUnknownEvent(expense.event_id || '')
+  );
+
+  const options = [
+    ['', 'すべてのイベント'],
+    ['none', 'イベント指定なし'],
+    ...state.events.map(event => ['event:' + event.id, event.name])
+  ];
+  if (hasUnknownEvent) options.push(['unknown', '不明なイベント']);
+
+  // Keep the control and keyboard focus intact when only the selection changes.
+  const currentOptions = [...eventFilter.options];
+  if (options.length !== currentOptions.length || options.some(([value, text], index) =>
+    currentOptions[index].value !== value || currentOptions[index].text !== text
+  )) {
+    eventFilter.replaceChildren(...options.map(([value, text]) => new Option(text, value)));
+    if (options.some(([value]) => value === selection)) eventFilter.value = selection;
+  }
+
+  const selected = eventFilter.value;
+  const matchesEvent = id => !selected ||
+    (selected === 'none' ? id === '' :
+     selected === 'unknown' ? isUnknownEvent(id) :
+     selected === 'event:' + id);
+
   if (currentHistorySegment === 'unsettled') {
     expContainer.style.display = 'flex';
     setContainer.style.display = 'none';
     expContainer.innerHTML = '';
     
-    const segmentExpenses = state.expenses.filter(e => e.status === 'unsettled');
-    
+    const unsettled = state.expenses.filter(e => e.status === 'unsettled');
+    const segmentExpenses = unsettled.filter(e => matchesEvent(e.event_id || ''));
+
     if (segmentExpenses.length === 0) {
+      const message = unsettled.length
+        ? '選択した条件に該当する未精算のデータはありません'
+        : '未精算のデータはありません';
       expContainer.innerHTML = `
         <div class="empty-state">
           <div class="empty-state-icon">📄</div>
-          <p>未精算のデータはありません</p>
+          <p>${message}</p>
         </div>`;
       return;
     }
@@ -2666,17 +2712,31 @@ function renderExpenseHistory() {
     setContainer.style.display = 'flex';
     setContainer.innerHTML = '';
     
-    const settlements = [...state.settlements].sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
-    
+    const eventsBySettlement = new Map();
+    for (const expense of state.expenses) {
+      if (!expense.settlement_id) continue;
+      if (!eventsBySettlement.has(expense.settlement_id)) {
+        eventsBySettlement.set(expense.settlement_id, new Set());
+      }
+      eventsBySettlement.get(expense.settlement_id).add(expense.event_id || '');
+    }
+    const getEventIds = settlement => eventsBySettlement.get(settlement.id) || new Set(['']);
+    const settlements = state.settlements
+      .filter(settlement => [...getEventIds(settlement)].some(matchesEvent))
+      .sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
+
     if (settlements.length === 0) {
+      const message = state.settlements.length
+        ? '選択した条件に該当する精算履歴はありません'
+        : '過去の精算履歴はありません';
       setContainer.innerHTML = `
         <div class="empty-state">
           <div class="empty-state-icon">history</div>
-          <p>過去の精算履歴はありません</p>
+          <p>${message}</p>
         </div>`;
       return;
     }
-    
+
     settlements.forEach(s => {
       const card = document.createElement('div');
       card.className = 'expense-card';
@@ -2684,30 +2744,11 @@ function renderExpenseHistory() {
       card.style.alignItems = 'stretch';
       card.style.cursor = 'default';
       card.style.gap = '8px';
-      
-      const settledExpenses = state.expenses.filter(e => e.settlement_id === s.id);
-      
-      // Find target event label
-      const eventIds = [...new Set(settledExpenses.map(e => e.event_id || ''))];
-      let eventLabel = '';
-      if (eventIds.length === 1) {
-        if (eventIds[0] === '') {
-          eventLabel = 'イベント: 指定なし';
-        } else {
-          const evt = state.events.find(ev => ev.id === eventIds[0]);
-          eventLabel = evt ? `イベント: ${evt.name}` : 'イベント: 不明';
-        }
-      } else if (eventIds.length > 1) {
-        const names = eventIds.map(id => {
-          if (id === '') return '指定なし';
-          const evt = state.events.find(ev => ev.id === id);
-          return evt ? evt.name : '不明';
-        });
-        eventLabel = `イベント: ${names.join(', ')}`;
-      } else {
-        eventLabel = 'イベント: 指定なし';
-      }
-      
+
+      // A legacy settlement may span multiple events. Keep its full totals and details.
+      const names = [...getEventIds(s)].map(id => id === '' ? '指定なし' : (eventNames.get(id) || '不明'));
+      const eventLabel = `イベント: ${names.join(', ')}`;
+
       card.innerHTML = `
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <div style="display: flex; align-items: center; gap: 8px;">
