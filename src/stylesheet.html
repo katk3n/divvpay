@@ -610,6 +610,7 @@ h1, h2, h3, h4 {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   transition: var(--transition-fast);
   cursor: pointer;
 }
@@ -649,10 +650,11 @@ h1, h2, h3, h4 {
   flex: 1;
 }
 
-.expense-title-row {
+.expense-tags {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -663,16 +665,16 @@ h1, h2, h3, h4 {
   border-radius: 6px;
   padding: 2px 6px;
   color: var(--text-secondary);
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .expense-memo {
   font-size: 14px;
   color: var(--text-primary);
   font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .expense-date {
@@ -972,7 +974,8 @@ h1, h2, h3, h4 {
   border-radius: 6px;
   padding: 2px 6px;
   color: var(--accent-amber);
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 </style>
 

@@ -620,6 +620,7 @@ h1, h2, h3, h4 {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   transition: var(--transition-fast);
   cursor: pointer;
 }
@@ -659,10 +660,11 @@ h1, h2, h3, h4 {
   flex: 1;
 }
 
-.expense-title-row {
+.expense-tags {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -673,16 +675,16 @@ h1, h2, h3, h4 {
   border-radius: 6px;
   padding: 2px 6px;
   color: var(--text-secondary);
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .expense-memo {
   font-size: 14px;
   color: var(--text-primary);
   font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .expense-date {
@@ -982,7 +984,8 @@ h1, h2, h3, h4 {
   border-radius: 6px;
   padding: 2px 6px;
   color: var(--accent-amber);
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 </style>
 
@@ -1794,7 +1797,7 @@ const localBackendMock = {
     expenses[idx].payer = expense.payer;
     expenses[idx].amount = Number(expense.amount);
     expenses[idx].category = expense.category;
-    expenses[idx].description = expense.description || '';
+    expenses[idx].description = expense.description ?? '';
     expenses[idx].event_id = expense.event_id || '';
     
     localStorage.setItem(expKey, JSON.stringify(expenses));
@@ -2688,8 +2691,8 @@ function renderExpenseHistory() {
             ${escapeHTML((member.name || '削除').charAt(0))}
           </div>
           <div class="expense-details">
-            <div class="expense-title-row">
-              <span class="expense-memo">${escapeHTML(e.description) || '立替費用'}</span>
+            <span class="expense-memo">${escapeHTML(e.description) || '立替費用'}</span>
+            <div class="expense-tags">
               <span class="expense-category-tag">${escapeHTML(categoryLabel)}</span>
               ${eventBadge}
             </div>
@@ -2846,7 +2849,7 @@ function openExpenseDetailDrawer(expense) {
   const eventLabel = evt ? (evt.name + (evt.status === 'settled' ? ' (精算済み)' : '')) : '指定なし';
   document.getElementById('detail-event').textContent = eventLabel;
   
-  document.getElementById('detail-description').textContent = expense.description || '記入なし';
+  document.getElementById('detail-description').textContent = String(expense.description ?? '') || '記入なし';
 
   
   toggleModal('expense-modal', true);
@@ -3705,8 +3708,8 @@ function hexToRgb(hex) {
 }
 
 function escapeHTML(str) {
-  if (!str) return '';
-  return str.replace(/[&<>'"]/g, 
+  if (str == null) return '';
+  return String(str).replace(/[&<>'"]/g, 
     tag => ({
       '&': '&amp;',
       '<': '&lt;',
@@ -3811,7 +3814,7 @@ function openExpenseEditModalFromDetail() {
   document.getElementById('edit-expense-id').value = expense.id;
   document.getElementById('edit-input-amount').value = expense.amount;
   document.getElementById('edit-input-date').value = expense.date.split('T')[0]; // Ensure correct formatting for input type=date
-  document.getElementById('edit-input-description').value = expense.description || '';
+  document.getElementById('edit-input-description').value = String(expense.description ?? '');
   document.getElementById('edit-input-event').value = expense.event_id || '';
   
   editFormPayer = expense.payer;
